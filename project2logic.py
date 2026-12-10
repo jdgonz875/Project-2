@@ -7,6 +7,7 @@ from project2gui import *
 class Logic(QMainWindow, Ui_ChristmasBudgetPlanner):
     def __init__(self):
         super().__init__()
+        self.total = None
         self.name= None
         self.amount = None
         self.nameDict = {}
@@ -14,110 +15,128 @@ class Logic(QMainWindow, Ui_ChristmasBudgetPlanner):
 
         self.labelError.setVisible(False)
         self.labelError.setStyleSheet("color: red")
+        self.labelError.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
         
         self.create_dict()
 
-        self.inputDropName.addItems(list(self.nameDict.keys()))
         self.inputDropName.setCurrentText("")
 
         self.buttonAdd.clicked.connect(lambda: self.add())
         self.buttonSubtract.clicked.connect(lambda: self.subtract())
+        self.buttonRemoveSubmit.clicked.connect(lambda: self.remove_name())
 
     def create_dict(self) -> None:
+        self.nameDict.clear()
+
         file_exists = os.path.exists("budget.csv") and os.path.getsize("budget.csv") > 0
 
         with open("budget.csv", "a", newline="") as csvfile:
             budget = csv.writer(csvfile)
 
             if not file_exists:
-                budget.writerow(["Name", "Amount", "Total"])
+                budget.writerow(["Name", "Amount"])
 
         with open("budget.csv", "r") as csvfile:
             budget = csv.reader(csvfile)
             next(budget,None)
             for row in budget:
                 if row[0] not in self.nameDict:
-                    self.nameDict[row[0]] = [row[1]]
+                    self.nameDict[row[0]] = [float(row[1])]
                 else:
-                    self.nameDict[row[0]].append(row[1])
+                    self.nameDict[row[0]].append(float(row[1]))
+            self.inputDropName.addItems(list(self.nameDict.keys()))
             self.display_total()
 
 
     def add (self):
-        self.name = self.inputDropName.currentText().strip().capitalize()
-        self.amount = self.inputAmount.value()
+        try:
+            self.name = self.inputDropName.currentText().strip().capitalize()
+            self.amount = self.inputAmount.value()
 
-        if self.name not in self.nameDict:
-            if len(self.nameDict.keys()) == 10:
-                self.labelError.setText(f"Max Amount of Recipients Reached")
-                self.labelError.setVisible(True)
+            if self.name == "":
+                raise ValueError(f"Please enter Name")
+            if self.name not in self.nameDict:
+                if len(self.nameDict.keys()) == 10:
+                    raise ValueError(f"Max Amount of Recipients Reached")
+                else:
+                    with open("budget.csv", "a", newline="") as csvfile:
+                        budget = csv.writer(csvfile)
+                        budget.writerow([self.name, self.amount])
+
+                    self.create_dict()
+                    self.inputDropName.setCurrentText("")
+                    self.inputAmount.clear()
+                    self.labelError.setVisible(False)
             else:
                 with open("budget.csv", "a", newline="") as csvfile:
                     budget = csv.writer(csvfile)
                     budget.writerow([self.name, self.amount])
 
                 self.create_dict()
-                self.display_total()
                 self.inputDropName.setCurrentText("")
                 self.inputAmount.clear()
                 self.labelError.setVisible(False)
-        else:
-            with open("budget.csv", "a", newline="") as csvfile:
-                budget = csv.writer(csvfile)
-                budget.writerow([self.name, self.amount])
-
-            self.create_dict()
-            self.display_total()
-            self.inputDropName.setCurrentText("")
-            self.inputAmount.clear()
-            self.labelError.setVisible(False)
-
+        except ValueError as e:
+            self.labelError.setText(str(e))
+            self.labelError.setVisible(True)
 
 
     def subtract (self):
-        self.name = self.inputDropName.currentText().strip().capitalize()
-        self.amount = -abs(self.inputAmount.value())
+        try:
+            self.name = self.inputDropName.currentText().strip().capitalize()
+            self.amount = -(self.inputAmount.value())
 
-        if len(self.nameDict.keys()) == 10:
-            self.labelError.setText(f"Max Amount of Recipients Reached")
-            self.labelError.setVisible(True)
-        elif self.name not in self.nameDict:
-            self.labelError.setText(f"Recipient not listed")
-            self.labelError.setVisible(True)
-        else:
-            with open("budget.csv", "a", newline="") as csvfile:
-                budget = csv.writer(csvfile)
-                budget.writerow([self.name, self.amount])
+            if (self.name not in self.nameDict) and (len(self.nameDict.keys()) == 10):
+                raise ValueError(f"Max Amount of Recipients Reached")
+            elif self.name not in self.nameDict:
+                raise ValueError(f"Recipient not listed")
+            else:
+                individual_total = sum(self.nameDict[self.name])
+                if (individual_total+self.amount) < 0:
+                    raise ValueError(f"Amount Exceeds Balance")
+                else:
+                    with open("budget.csv", "a", newline="") as csvfile:
+                        budget = csv.writer(csvfile)
+                        budget.writerow([self.name, self.amount])
 
-            self.create_dict()
-            self.display_total()
-            self.inputDropName.setCurrentText("")
-            self.inputAmount.clear()
-            self.labelError.setVisible(False)
+                    self.create_dict()
+                    self.inputDropName.setCurrentText("")
+                    self.inputAmount.clear()
+                    self.labelError.setVisible(False)
+        except ValueError as e:
+            self.labelError.setText(str(e))
+            self.labelError.setVisible(True)
 
     def display_total(self):
-        
-
+        self.tableNamesTotals.clearContents()
         for row, (key, values) in enumerate(self.nameDict.items()):
             name = QtWidgets.QTableWidgetItem(str(key))
-            calc_total = str(sum(float(item) for item in values))
-            total = QtWidgets.QTableWidgetItem(calc_total)
+            calc_total = str(sum(values))
+            self.total = QtWidgets.QTableWidgetItem(calc_total)
 
             self.tableNamesTotals.setItem(row, 0, name)
-            self.tableNamesTotals.setItem(row, 1, total)
+            self.tableNamesTotals.setItem(row, 1, self.total)
 
 
     def remove_name(self):
-        pass
+        name_search = self.inputRemove.text().strip().capitalize()
 
-'''
-    def check_name(self):
-        self.name = self.inputDropName.currentText().strip().capitalize()
+        if name_search not in self.nameDict:
+            self.labelError.setText(f"Name not found")
+            self.labelError.setVisible(True)
+        else:
+            self.nameDict.pop(name_search)
+            self.inputDropName.clear()
+            self.inputDropName.addItems(list(self.nameDict.keys()))
 
-        with open("budget.csv", "r") as csvfile:
-            budget = csv.reader(csvfile)
+            with open("budget.csv", "w", newline="") as csvfile:
+                budget = csv.writer(csvfile)
+                budget.writerow(["Name", "Amount"])
+                for name, amounts in self.nameDict.items():
+                    for amount in amounts:
+                        budget.writerow([name, amount])
 
-            for row in budget:
-                self.nameDict.add(row[0])
-'''
-
+            self.display_total()
+            self.inputRemove.clear()
+            self.labelError.setText(f"Recipient removed")
+            self.labelError.setVisible(True)
