@@ -50,6 +50,7 @@ class Logic(QMainWindow, Ui_ChristmasBudgetPlanner):
                     self.nameDict[row[0]] = [float(row[1])]
                 else:
                     self.nameDict[row[0]].append(float(row[1]))
+            self.inputDropName.clear()
             self.inputDropName.addItems(list(self.nameDict.keys()))
             self.display_total()
 
@@ -74,7 +75,7 @@ class Logic(QMainWindow, Ui_ChristmasBudgetPlanner):
 
                     self.create_dict()
                     self.inputDropName.setCurrentText("")
-                    self.inputAmount.clear()
+                    self.inputAmount.setValue(0.0)
                     self.labelError.setVisible(False)
             else:
                 with open("budget.csv", "a", newline="") as csvfile:
@@ -83,7 +84,7 @@ class Logic(QMainWindow, Ui_ChristmasBudgetPlanner):
 
                 self.create_dict()
                 self.inputDropName.setCurrentText("")
-                self.inputAmount.clear()
+                self.inputAmount.setValue(0.0)
                 self.labelError.setVisible(False)
         except ValueError as e:
             self.labelError.setText(str(e))
@@ -114,7 +115,7 @@ class Logic(QMainWindow, Ui_ChristmasBudgetPlanner):
 
                     self.create_dict()
                     self.inputDropName.setCurrentText("")
-                    self.inputAmount.clear()
+                    self.inputAmount.setValue(0.0)
                     self.labelError.setVisible(False)
         except ValueError as e:
             self.labelError.setText(str(e))
@@ -128,7 +129,7 @@ class Logic(QMainWindow, Ui_ChristmasBudgetPlanner):
         for row, (key, values) in enumerate(self.nameDict.items()):
             name = QtWidgets.QTableWidgetItem(str(key))
             calc_total = str(sum(values))
-            total = QtWidgets.QTableWidgetItem(calc_total)
+            total = QtWidgets.QTableWidgetItem(f"${calc_total}")
 
             self.tableNamesTotals.setItem(row, 0, name)
             self.tableNamesTotals.setItem(row, 1, total)
@@ -160,3 +161,4 @@ class Logic(QMainWindow, Ui_ChristmasBudgetPlanner):
             self.inputRemove.clear()
             self.labelError.setText(f"Recipient removed")
             self.labelError.setVisible(True)
+
